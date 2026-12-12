@@ -4,6 +4,9 @@
 lib/
 run/
 src/generated/resources/.cache/
+build.log
+# Generated during resource processing; the real template is src/main/templates/META-INF/mods.toml
+src/main/resources/META-INF/
 
 # Ignore Gradle GUI config
 gradle-app.setting

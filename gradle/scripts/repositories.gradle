@@ -26,6 +26,21 @@ repositories {
         url = "https://maven.gtceu.com"
     }
 
+    maven { // NeoForge / MDG artefacts, used by the 1.21.1 node
+        name = "NeoForged"
+        url = "https://maven.neoforged.net/releases"
+    }
+
+    maven { // MixinExtras
+        name = "Shedaniel"
+        url = "https://maven.shedaniel.me/"
+    }
+
+    maven { // Registrate MC1.21 builds (declared by GTM 1.21.1's POM)
+        name = "ithundxr snapshots"
+        url = "https://maven.ithundxr.dev/snapshots"
+    }
+
     exclusiveContent { // FTB mods
         forRepository { maven { url = "https://maven.ftb.dev/releases" } }
         filter { includeGroup("dev.ftb.mods") }
@@ -57,9 +72,16 @@ repositories {
             includeGroup("dev.architectury")
         }
     }
-    exclusiveContent { // tterrag - registrate
-        forRepository { maven { url = "https://maven.tterrag.com/" } }
-        filter { includeGroup("com.tterrag.registrate") }
+    if (isForge) {
+        exclusiveContent { // tterrag - Registrate (Forge 1.20.1 line)
+            forRepository { maven { url = "https://maven.tterrag.com/" } }
+            filter { includeGroup("com.tterrag.registrate") }
+        }
+    } else {
+        exclusiveContent { // Registrate 1.21.x moved to ithundxr's snapshots
+            forRepository { maven { url = "https://maven.ithundxr.dev/snapshots" } }
+            filter { includeGroup("com.tterrag.registrate") }
+        }
     }
     exclusiveContent { // Curios
         forRepository { maven { url = "https://maven.theillusivec4.top/" } }

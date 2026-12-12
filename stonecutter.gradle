@@ -1,0 +1,118 @@
+plugins {
+    id 'dev.kikugie.stonecutter'
+}
+
+// Forge 1.20.1 is canonical: the shared `src/` tree stays untouched for that node.
+// Loader differences are expressed with `//? if forge/neoforge` guards where practical,
+// and with precise symbol replacements below only where the Java APIs were renamed.
+stonecutter.active('1.20.1-forge')
+
+stonecutter.parameters {
+    def neo = current.project.endsWith('-neoforge')
+    constants {
+        put('forge', !neo)
+        put('neoforge', neo)
+    }
+    replacements {
+        if (!neo) return
+        // Order matters: the most specific package prefixes must come first.
+        [
+            // Activate blocks that are intentionally block-commented in the canonical Forge source.
+            '/* GTCA_NEO_ONLY_START': '// GTCA_NEO_ONLY_START',
+            'GTCA_NEO_ONLY_END */': '// GTCA_NEO_ONLY_END',
+            // Recipe data generation: FinishedRecipe was replaced by RecipeOutput in 1.21.
+            'Consumer<FinishedRecipe>': 'RecipeOutput',
+            'net.minecraft.data.recipes.FinishedRecipe': 'net.minecraft.data.recipes.RecipeOutput',
+            // NeoForge 1.21 moved the mod event bus to the active container.
+            'net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext': 'net.neoforged.fml.ModLoadingContext',
+            'FMLJavaModLoadingContext.get().getModEventBus()': 'ModLoadingContext.get().getActiveContainer().getEventBus()',
+            // GTM/LDLib 1.21 package and symbol moves.
+            'GlassBlock::new': 'Block::new',
+            // GTM 1.21 ingredients are NeoForge SizedIngredient/SizedFluidIngredient with GTM extensions.
+            'import com.gregtechceu.gtceu.api.recipe.ingredient.FluidIngredient;': 'import net.neoforged.neoforge.fluids.crafting.SizedFluidIngredient;\nimport com.gregtechceu.gtceu.api.recipe.ingredient.SizedIngredientExtensions;',
+            'import com.gregtechceu.gtceu.api.recipe.ingredient.SizedIngredient;': 'import net.neoforged.neoforge.common.crafting.SizedIngredient;',
+            'FluidRecipeCapability.CAP.of(wasteTemplate.content).copy()': 'SizedIngredientExtensions.copy(FluidRecipeCapability.CAP.of(wasteTemplate.content))',
+            'if (ingredient == null || ingredient.isEmpty()) return 0L;': 'if (ingredient == null || ingredient.amount() <= 0) return 0L;',
+            'if (recipe == null || ingredient == null || ingredient.isEmpty()) return false;': 'if (recipe == null || ingredient == null || ingredient.amount() <= 0) return false;',
+            'FluidIngredient requested = ingredient.copy();': 'SizedFluidIngredient requested = SizedIngredientExtensions.copy(ingredient);',
+            'requested.setAmount(amount);': 'requested = SizedIngredientExtensions.copyWithAmount(requested, amount);',
+            'Ingredient ingredient = ItemRecipeCapability.CAP.of(content.content);': 'SizedIngredient ingredient = ItemRecipeCapability.CAP.of(content.content);',
+            'if (ingredient == null || ingredient.isEmpty()) continue;': 'if (ingredient == null || ingredient.ingredient().isEmpty()) continue;',
+            'Ingredient oneItem = ingredient instanceof SizedIngredient sized': 'SizedIngredient oneItem = SizedIngredientExtensions.copyWithCount(ingredient, 1); //',
+            '? SizedIngredient.create(sized.getInner(), 1)': '// legacy branch removed',
+            ': SizedIngredient.create(ingredient, 1);': '// legacy branch removed',
+            'pac == null || pac.isEmpty()': 'pac == null || pac.amount() <= 0',
+            'pac.getAmount()': 'pac.amount()',
+            'waste.setAmount((int) Math.min((long) Integer.MAX_VALUE, wasteAmount));': 'waste = SizedIngredientExtensions.copyWithAmount(waste, (int) Math.min((long) Integer.MAX_VALUE, wasteAmount));',
+            'ozone == null || ozone.isEmpty() || ozone.amount() <= 0': 'ozone == null || ozone.amount() <= 0',
+            'ozone == null || ozone.isEmpty()': 'ozone == null || ozone.amount() <= 0',
+            'water.getAmount()': 'water.amount()',
+            'ozone.getAmount()': 'ozone.amount()',
+            // 1.21 registries require ResourceLocation keys and GTM's buffering register helper.
+            'GTRegistries.RECIPE_CONDITIONS.register("pcb_factory",': 'GTRegistries.register(GTRegistries.RECIPE_CONDITIONS, com.gregtechceu.gtceu.GTCEu.id("pcb_factory"),',
+            'GTMaterials.OilHeavy': 'GTMaterials.HeavyOil',
+            'GTMaterials.OilLight': 'GTMaterials.LightOil',
+            'TagPrefix.getPrefix(': 'TagPrefix.get(',
+            '.buildRawRecipe()': '.build()',
+            // GTNN integration compiles on both nodes. On NeoForge the source uses the
+            // locally co-built GTNN jar (GTM 7.5.2) and the standard RecipeOutput rewrite;
+            // GTNNIntProxy keeps fallbackinit() only for runs without GTNN installed.
+            // Rendering, creative tab and event-bus changes.
+            'RegistryEntry<CreativeModeTab>': 'RegistryEntry<CreativeModeTab, ? extends CreativeModeTab>',
+            'REGISTRATE.defaultCreativeTab("main",': 'REGISTRATE.defaultCreativeTab(REGISTRATE, "main",',
+            'import com.mojang.serialization.Codec;': 'import com.mojang.serialization.Codec;\nimport com.mojang.serialization.MapCodec;',
+            'public static final Codec<PCBRecipeCondition> CODEC = RecordCodecBuilder.create': 'public static final MapCodec<PCBRecipeCondition> CODEC = RecordCodecBuilder.mapCodec',
+            'public static final Codec<SpaceElevatorRenderer> CODEC = Codec.unit(SpaceElevatorRenderer.INSTANCE);': 'public static final MapCodec<SpaceElevatorRenderer> CODEC = MapCodec.unit(SpaceElevatorRenderer.INSTANCE);',
+            'public static final Codec<PurificationUnitWaterRendering> CODEC = Codec.unit(PurificationUnitWaterRendering.INSTANCE);': 'public static final MapCodec<PurificationUnitWaterRendering> CODEC = MapCodec.unit(PurificationUnitWaterRendering.INSTANCE);',
+            'event.register(SpaceElevatorRenderer.BEAM_MODEL)': 'event.register(net.minecraft.client.resources.model.ModelResourceLocation.standalone(SpaceElevatorRenderer.BEAM_MODEL))',
+            'event.register(SpaceElevatorRenderer.SHUTTLE_MODEL)': 'event.register(net.minecraft.client.resources.model.ModelResourceLocation.standalone(SpaceElevatorRenderer.SHUTTLE_MODEL))',
+            'event.register(PurificationUnitWaterRendering.WATER_MODEL)': 'event.register(net.minecraft.client.resources.model.ModelResourceLocation.standalone(PurificationUnitWaterRendering.WATER_MODEL))',
+            'Block block = getLevel().getBlockState(pos).getBlock();': 'net.minecraft.world.level.block.Block block = getLevel().getBlockState(pos).getBlock();',
+            'private static int getMotorBlockTier(Block block)': 'private static int getMotorBlockTier(net.minecraft.world.level.block.Block block)',
+            'import net.minecraft.world.InteractionResult;': 'import net.minecraft.world.ItemInteractionResult;',
+            'protected InteractionResult onScrewdriverClick(': 'protected ItemInteractionResult onScrewdriverClick(',
+            'Direction gridSide,': 'net.minecraft.world.item.ItemStack stack,\n            Direction gridSide,',
+            'return InteractionResult.sidedSuccess(': 'return ItemInteractionResult.sidedSuccess(',
+            'public void appendHoverText(@NotNull ItemStack stack, @Nullable Level level': 'public void appendHoverText(@NotNull ItemStack stack, @NotNull net.minecraft.world.item.Item.TooltipContext context',
+            'net.minecraftforge.eventbus.api.': 'net.neoforged.bus.api.',
+            'net.minecraftforge.api.distmarker.': 'net.neoforged.api.distmarker.',
+            'net.minecraftforge.fml.': 'net.neoforged.fml.',
+            'net.minecraftforge.common.MinecraftForge': 'net.neoforged.neoforge.common.NeoForge',
+            'net.minecraftforge.common.ForgeConfigSpec': 'net.neoforged.neoforge.common.ModConfigSpec',
+            'net.minecraftforge.client.ForgeHooksClient': 'net.neoforged.neoforge.client.ClientHooks',
+            'net.minecraftforge.common.ToolActions': 'net.neoforged.neoforge.common.ItemAbilities',
+            'net.minecraftforge.fluids.capability.': 'net.neoforged.neoforge.fluids.capability.',
+            'net.minecraftforge.fluids.': 'net.neoforged.neoforge.fluids.',
+            'net.minecraftforge.client.model.data.ModelData': 'net.neoforged.neoforge.client.model.data.ModelData',
+            'net.minecraftforge.client.event.ModelEvent': 'net.neoforged.neoforge.client.event.ModelEvent',
+            'net.minecraftforge.registries.ForgeRegistries': 'net.minecraft.core.registries.BuiltInRegistries',
+            'ForgeRegistries.ITEMS.getValues().stream().toList()': 'BuiltInRegistries.ITEM.stream().toList()',
+            'net.minecraftforge.': 'net.neoforged.neoforge.',
+            'Mod.EventBusSubscriber.Bus.FORGE': 'net.neoforged.fml.common.EventBusSubscriber.Bus.GAME',
+            'Mod.EventBusSubscriber.Bus.MOD': 'net.neoforged.fml.common.EventBusSubscriber.Bus.MOD',
+            'Mod.EventBusSubscriber': 'net.neoforged.fml.common.EventBusSubscriber',
+            'ModLoadingContext.get().registerConfig(': 'ModLoadingContext.get().getActiveContainer().registerConfig('
+        ].each { before, after -> string(neo) { replace(before, after) } }
+        [MinecraftForge: 'NeoForge', ForgeConfigSpec: 'ModConfigSpec',
+         ForgeHooksClient: 'ClientHooks', ToolActions: 'ItemAbilities'].each { before, after ->
+            regex(neo) { replace('\\b' + before + '\\b', after, '\\b' + after + '\\b', before) }
+        }
+        regex(neo) { replace('\\bFluidIngredient\\b', 'SizedFluidIngredient', '\\bSizedFluidIngredient\\b', 'FluidIngredient') }
+        // ResourceLocation became an interface in 1.21; the two-arg constructor moved.
+        regex(neo) {
+            replace('new ResourceLocation\\(([^,]+),\\s*([^\\)]+)\\)',
+                    'ResourceLocation.fromNamespaceAndPath($1, $2)',
+                    'ResourceLocation\\.fromNamespaceAndPath\\(([^,]+),\\s*([^\\)]+)\\)',
+                    'new ResourceLocation($1, $2)')
+        }
+    }
+}
+
+tasks.register('buildAndCollect', Sync) {
+    group = 'build'
+    description = 'Builds and collects both supported GTCA nodes.'
+    dependsOn ':1.20.1-forge:build', ':1.21.1-neoforge:build'
+    from(layout.projectDirectory.dir('versions/1.20.1-forge/build/libs')) { include 'gtca-1.20.1-*.jar' }
+    from(layout.projectDirectory.dir('versions/1.21.1-neoforge/build/libs')) { include 'gtca-1.21.1-*.jar' }
+    into layout.buildDirectory.dir('distributions')
+}

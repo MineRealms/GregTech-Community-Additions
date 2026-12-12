@@ -1,28 +1,67 @@
+// Node-specific dependencies. Forge keeps the original single-version settings verbatim;
+// the NeoForge node uses the matching GTM 1.21.1 coordinates where they exist.
+def lombokVersion = '1.18.36'
+
 dependencies {
+    compileOnly libs.jetbrains.annotations
 
-    //modCompileOnly("curse.maven:gt-985872:6816503") //gtnn
-    modCompileOnly("curse.maven:gt-985872:6851587") //gtnn 1.3.2
-//    modCompileOnly("curse.maven:gt-985872:6764684") //gtnn 1.3.0
+    // Lombok is used only for @Getter. Declaring the processor directly works on both
+    // Gradle 9 / Java 21 and avoids the io.freefair.lombok plugin (Gradle 8-only at 8.14).
+    compileOnly "org.projectlombok:lombok:${lombokVersion}"
+    annotationProcessor "org.projectlombok:lombok:${lombokVersion}"
 
-    compileOnly(libs.jetbrains.annotations)
+    // Mixin annotation processor (GTCA itself has no mixin configs today).
+    annotationProcessor(variantOf(libs.mixin) { classifier('processor') })
+    compileOnly forge.mixinExtras.common
+    annotationProcessor forge.mixinExtras.common
 
-    // The pack supplies GTCEu and its runtime libraries. Keep these on the
-    // compile classpath without copying them into GTCA's Jar-in-Jar payload.
-    modCompileOnly(forge.gtceu.get())
+    testImplementation 'org.jetbrains.kotlin:kotlin-stdlib-jdk8'
+}
 
-    // LDLib
-    modCompileOnly(forge.ldlib.get())
+if (isForge) {
+    dependencies {
+        // GTNN stays optional: GTCA's recipe integration activates only when it is loaded.
+        modCompileOnly('curse.maven:gt-985872:6851587') // gtnn 1.3.2
 
-    // Registrate
-    modCompileOnly(forge.registrate.get())
+        modCompileOnly(forge.gtceu.get())
+        modCompileOnly(forge.ldlib.get())
+        modCompileOnly(forge.registrate.get())
 
-    // Configuration
-    jarJar(modApi(forge.configuration.get()))
+        // Configuration is bundled Jar-in-Jar as before.
+        jarJar(modApi(forge.configuration.get()))
+    }
+} else {
+    // GTM's POM asks for a Maven coordinate that was never published; the same 3.1.1
+    // NeoForge build is available on Modrinth Maven, so substitute it explicitly.
+    configurations.configureEach {
+        resolutionStrategy.dependencySubstitution {
+            substitute module('dev.toma.configuration:configuration-1.21.1') using module('maven.modrinth:configuration:3.1.1')
+        }
+    }
 
-    // Mixin (& Extras)
-    annotationProcessor(variantOf(libs.mixin) { classifier("processor") })
-    annotationProcessor(forge.mixinExtras.common)
-    compileOnly(forge.mixinExtras.common)
+    dependencies {
+        // Verified at https://maven.gtceu.com/com/gregtechceu/gtceu/gtceu-1.21.1/maven-metadata.xml
+        // 7.5.2-SNAPSHOT is the newest published 7.5.x line for 1.21.1. Keep transitive
+        // dependencies: GTM's POM pins the matching Registrate/Configuration versions.
+        compileOnly('com.gregtechceu.gtceu:gtceu-1.21.1:7.5.2-SNAPSHOT')
+        // GTM 7.5.2-SNAPSHOT's POM pins LDLib 1.0.35.a. Newer 1.0.41 renames/removes
+        // APIs GTM still references (IEnhancedManaged, Builder, IConfigurableWidget),
+        // so keep the exact POM version instead of the latest metadata release.
+        compileOnly('com.lowdragmc.ldlib:ldlib-neoforge-1.21.1:1.0.35.a')
 
-    testImplementation("org.jetbrains.kotlin:kotlin-stdlib-jdk8")
+        // Coordinates verified from GTM 1.21.1's published POM. Registrate is hosted at
+        // maven.ithundxr.dev/snapshots; Configuration 3.1.1 is on Modrinth Maven.
+        compileOnly('com.tterrag.registrate:Registrate:MC1.21-1.3.0+67') { transitive = false }
+        compileOnly('maven.modrinth:configuration:3.1.1') { transitive = false }
+        // GTM's KubeJS integration types leak into its machine builder signatures.
+        // Adding the matching NeoForge KubeJS API satisfies those compile-only references.
+        compileOnly('dev.latvian.mods:kubejs-neoforge:2101.7.2-build.381')
+
+        // GTNN remains optional on this node too. Use the locally co-built
+        // 1.21.1 NeoForge jar (GTM 7.5.2-SNAPSHOT) instead of the published
+        // curse.maven:gt-985872:5453829, which was compiled against GTM 8 and
+        // cannot link against this node. This is a workspace-relative path:
+        // keep GTNN checked out next to GTCA and build its 1.21.1 NeoForge node first.
+        compileOnly(fileTree(dir: rootProject.file('../GTNN/versions/1.21.1-neoforge/build/libs'), include: 'gtnn-1.21.1-neoforge-*.jar'))
+    }
 }

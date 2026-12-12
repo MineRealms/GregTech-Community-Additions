@@ -1,7 +1,9 @@
 package net.mordgren.gtca.common.block;
 
 import com.gregtechceu.gtceu.api.GTValues;
+//? if forge {
 import com.gregtechceu.gtceu.api.block.AppearanceBlock;
+//? }
 import com.gregtechceu.gtceu.api.machine.multiblock.IBatteryData;
 import lombok.Getter;
 import net.minecraft.util.StringRepresentable;

@@ -1,14 +1,22 @@
 package net.mordgren.gtca;
 
 import com.gregtechceu.gtceu.api.GTCEuAPI;
+//? if forge {
 import com.gregtechceu.gtceu.api.data.chemical.material.event.MaterialEvent;
 import com.gregtechceu.gtceu.api.data.chemical.material.event.MaterialRegistryEvent;
+//? }
 import com.gregtechceu.gtceu.api.data.chemical.material.registry.MaterialRegistry;
 import com.gregtechceu.gtceu.api.machine.MachineDefinition;
 import com.gregtechceu.gtceu.api.recipe.GTRecipeType;
 import com.gregtechceu.gtceu.api.recipe.condition.RecipeConditionType;
 import com.gregtechceu.gtceu.utils.FormattingUtil;
 import com.lowdragmc.lowdraglib.Platform;
+
+/* GTCA_NEO_ONLY_START
+import com.gregtechceu.gtceu.api.registry.GTRegistries;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.neoforge.registries.RegisterEvent;
+GTCA_NEO_ONLY_END */
 
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.ModList;
@@ -44,21 +52,36 @@ public class GTCA {
         var bus = FMLJavaModLoadingContext.get().getModEventBus();
         bus.register(this);
         bus.addListener(this::onCommonSetup);
+        //? if forge {
         bus.addGenericListener(GTRecipeType.class, this::registerRecipeTypes);
         bus.addGenericListener(RecipeConditionType.class, this::registerRecipeConditions);
         bus.addGenericListener(MachineDefinition.class, this::registerMachines);
-
+        //? }
+        /* GTCA_NEO_ONLY_START
+        GTCARegistration.REGISTRATE.registerEventListeners(bus);
+        GTCA_NEO_ONLY_END */
 
         if (Platform.isClient()) {
             GTCAClient.init(bus);
         }
     }
 
+    //? if forge {
     @SubscribeEvent
     public void registerMaterials(MaterialEvent event) {
         GTCAMaterials.init();
         GTMaterialAdjustments.init();
     }
+    //? }
+    /* GTCA_NEO_ONLY_START
+    @SubscribeEvent(priority = EventPriority.NORMAL)
+    public void registerMaterials(RegisterEvent event) {
+        if (event.getRegistryKey() == GTRegistries.MATERIAL_REGISTRY) {
+            GTCAMaterials.init();
+            GTMaterialAdjustments.init();
+        }
+    }
+    GTCA_NEO_ONLY_END */
 
     private void onCommonSetup(final FMLCommonSetupEvent event) {
         event.enqueueWork(() -> {
@@ -72,14 +95,22 @@ public class GTCA {
         GTCABlocks.init();
         ConfigHandler.init();
         GTCADataGen.init();
+        //? if forge {
         GTCARegistration.REGISTRATE.registerRegistrate();
+        //? }
         GTCAMaterialSet.init();
     }
 
     public static ResourceLocation id(String path) {
+        //? if forge {
         return new ResourceLocation(MOD_ID, FormattingUtil.toLowerCaseUnder(path));
+        //? }
+        /* GTCA_NEO_ONLY_START
+        return ResourceLocation.fromNamespaceAndPath(MOD_ID, FormattingUtil.toLowerCaseUnderscore(path));
+        GTCA_NEO_ONLY_END */
     }
 
+    //? if forge {
     @SubscribeEvent
     public void registerMaterialRegistry(MaterialRegistryEvent event) {
         MATERIAL_REGISTRY = GTCEuAPI.materialManager.createRegistry(GTCA.MOD_ID);
@@ -97,6 +128,7 @@ public class GTCA {
     public void registerRecipeConditions(GTCEuAPI.RegisterEvent<String, RecipeConditionType<?>> event) {
         GTCARecipeConditions.init();
     }
+    //? }
 
   //  public void registerRecipeCapabilities(GTCEuAPI.RegisterEvent.String<RecipeCapability<?>> event) {
   //      event.register(SpaceMiningInfoRecipeCapability.CAP.name, SpaceMiningInfoRecipeCapability.CAP);
